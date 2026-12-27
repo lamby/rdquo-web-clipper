@@ -19,8 +19,6 @@ function POST(url, data)
   });
 }
 
-var urls = new Map();
-
 chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({
     "title": "Add quote...",
@@ -30,21 +28,17 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.contextMenus.onClicked.addListener((item, tab) => {
-  var url = tab.url.split("#")[0];
-  url = urls.get(url) ? urls.get(url) : url;
+  chrome.tabs.sendMessage(tab.id, {type: "quote-metadata"}, function(metadata) {
+    // Some pages do not allow content scripts.
+    if (chrome.runtime.lastError || !metadata) {
+      metadata = {};
+    }
 
-  POST('https://chris-lamb.co.uk/admin/quotes/clipper', {
-    "source": '',
-    "title": tab.title,
-    "url": url,
-    "content": item.selectionText
+    POST('https://chris-lamb.co.uk/admin/quotes/clipper', {
+      "source": metadata.source || '',
+      "title": metadata.title || tab.title,
+      "url": (metadata.url || tab.url).split("#")[0],
+      "content": item.selectionText
+    });
   });
-});
-
-chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
-  if (request.type == "override-url") {
-    urls.set(request.options.original.split("#")[0], request.options.override);
-  }
-
-  sendResponse();
 });
